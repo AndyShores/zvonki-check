@@ -1,0 +1,11 @@
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/nnk.idx
+data/nnk.tmp
+data/nnk/*.csv
+*.log
+*.pid
+.env
+__pycache__/
+*.pyc
