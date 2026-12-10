@@ -21,6 +21,7 @@ import logging
 import os
 import pickle
 import shutil
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -62,7 +63,9 @@ class NnkIndex:
         if i < 0:
             return None
         if n <= self.ends[i]:
-            code, rfrom, rto, operator, region, territory, inn = self.meta[i]
+            code, operator, region, territory, inn = self.meta[i]
+            rfrom = f"{self.starts[i] % 10**7:07d}"
+            rto = f"{self.ends[i] % 10**7:07d}"
             return NnkMatch(operator, region, territory, inn, code, rfrom, rto)
         return None
 
@@ -110,7 +113,13 @@ def _parse_all(nnk_dir: Path) -> NnkIndex:
                     continue
                 starts.append(a)
                 ends.append(b)
-                meta.append((code, rfrom, rto, row[4].strip(), row[5].strip(), row[6].strip(), row[7].strip()))
+                # интернинг строк: уникальных значений тысячи, а строк — сотни тысяч;
+                # границы диапазона не дублируем — они уже в starts/ends
+                meta.append((
+                    sys.intern(code),
+                    sys.intern(row[4].strip()), sys.intern(row[5].strip()),
+                    sys.intern(row[6].strip()), sys.intern(row[7].strip()),
+                ))
                 n_rows += 1
         LOGGER.info("Разобрано %s: %d диапазонов", fname, n_rows)
     order = sorted(range(len(starts)), key=lambda i: (starts[i], ends[i]))
