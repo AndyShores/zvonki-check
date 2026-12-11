@@ -180,3 +180,14 @@ def build_llm_input(
     if user_text:
         lines.append("Со слов пользователя: " + user_text[:500])
     return "\n".join(lines)
+
+
+def md_safe(text: str) -> str:
+    """Текст LLM -> безопасный HTML: markdown-акценты -> теги Telegram."""
+    import re as _re
+    out = escape(text or "")
+    out = _re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out, flags=_re.S)
+    out = _re.sub(r"(?<!\*)\*(?!\*)([^\n*]+?)\*(?!\*)", r"<i>\1</i>", out)
+    out = _re.sub(r"`([^`\n]+)`", r"<code>\1</code>", out)
+    out = _re.sub(r"^#{1,4}\s*", "", out, flags=_re.M)
+    return out

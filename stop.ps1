@@ -1,4 +1,4 @@
-# Остановка бота «Проверка звонка».
+﻿# Остановка бота «Проверка звонка».
 $ErrorActionPreference = "Stop"
 $Project = $PSScriptRoot
 $PidFile = Join-Path $Project "zvonki.pid"

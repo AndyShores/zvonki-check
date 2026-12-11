@@ -16,7 +16,9 @@ from pathlib import Path
 import aiohttp
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramNetworkError
 from aiogram.filters import Command, CommandStart
 from aiogram.types import Message
 
@@ -29,6 +31,20 @@ from transcribe import Transcriber, TranscriptionError
 from voxlink import query_voxlink
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+
+
+class RetryingSession(AiohttpSession):
+    """SOCKS5-прокси нестабилен: повторяем сетевые сбои Telegram API."""
+
+    async def make_request(self, bot, method, timeout=None):
+        last_err: Exception | None = None
+        for attempt in range(3):
+            try:
+                return await super().make_request(bot, method, timeout)
+            except TelegramNetworkError as exc:
+                last_err = exc
+                await asyncio.sleep(1.0 + attempt)
+        raise last_err  # type: ignore[misc]
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -54,11 +70,9 @@ class App:
         self.index: nnk.NnkIndex | None = None
         self.transcriber = Transcriber(self.s.whisper_model, self.s.whisper_cache, self.s.max_voice_seconds)
         self.http = aiohttp.ClientSession()  # прямой HTTP без прокси (LLM, voxlink)
-        from aiogram.client.session.aiohttp import AiohttpSession
-
         self.bot = Bot(
             token=self.s.bot_token,
-            session=AiohttpSession(proxy=self.s.proxy),
+            session=RetryingSession(proxy=self.s.proxy),
             default=DefaultBotProperties(parse_mode=ParseMode.HTML),
         )
         self.dp = Dispatcher()
@@ -119,10 +133,10 @@ class App:
     def _register(self):
         self.dp.message(CommandStart())(self.on_start)
         self.dp.message(Command("help"))(self.on_start)
-        self.dp.message(Command("номер", prefix="/#"))(self.on_number_cmd)
-        self.dp.message(Command("поделюсь", prefix="/#"))(self.on_share)
-        self.dp.message(Command("мойспам", prefix="/#"))(self.on_myspam)
-        self.dp.message(Command("удалить", prefix="/#"))(self.on_delete)
+        self.dp.message(Command("check", "nomer", "номер", prefix="/#"))(self.on_number_cmd)
+        self.dp.message(Command("share", "podelis", "поделюсь", prefix="/#"))(self.on_share)
+        self.dp.message(Command("mine", "moyspam", "мойспам", prefix="/#"))(self.on_myspam)
+        self.dp.message(Command("del", "udalit", "удалить", prefix="/#"))(self.on_delete)
         self.dp.message(F.voice | F.audio | F.video_note | F.video)(self.on_media)
         self.dp.message(F.text)(self.on_text)
 
@@ -212,7 +226,7 @@ class App:
         )
         text = f"📞 <b>Проверка звонка</b>\n\n{block}"
         if verdict:
-            text += f"\n\n🤖 <b>Что это может быть</b>\n{stage1.escape(verdict)}"
+            text += f"\n\n🤖 <b>Что это может быть</b>\n{stage1.md_safe(verdict)}"
         else:
             text += "\n\n🤖 ИИ-вердикт временно недоступен — вот голые факты выше."
         text += f"\n\n{stage1.DISCLAIMER}"
@@ -287,7 +301,7 @@ class App:
         if phone:
             out += f"\n\n{block}"
         if v_text:
-            out += f"\n\n🤖 <b>Это развод?</b>\n{stage1.escape(v_text)}"
+            out += f"\n\n🤖 <b>Это развод?</b>\n{stage1.md_safe(v_text)}"
         else:
             out += "\n\n🤖 ИИ-оценка недоступна — вот расшифровка, сверьтесь с типовыми схемами сами."
         out += f"\n\n{stage1.DISCLAIMER}"
@@ -346,10 +360,10 @@ async def main() -> None:
         await app.bot.set_my_commands(
             [
                 BotCommand(command="start", description="Справка"),
-                BotCommand(command="номер", description="Быстрые факты по номеру"),
-                BotCommand(command="поделюсь", description="Добавить метку"),
-                BotCommand(command="мойспам", description="Мои метки"),
-                BotCommand(command="удалить", description="Удалить метку"),
+                BotCommand(command="check", description="Быстрые факты по номеру"),
+                BotCommand(command="share", description="Добавить метку"),
+                BotCommand(command="mine", description="Мои метки"),
+                BotCommand(command="del", description="Удалить метку"),
             ]
         )
         await app.dp.start_polling(app.bot, handle_signals=False)

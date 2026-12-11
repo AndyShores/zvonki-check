@@ -1,4 +1,4 @@
-# Запуск бота «Проверка звонка» фоном (паттерн domain-watch): pythonw + pid-файл + логи.
+﻿# Запуск бота «Проверка звонка» фоном (паттерн domain-watch): pythonw + pid-файл + логи.
 $ErrorActionPreference = "Stop"
 $Project = $PSScriptRoot
 $Python = Join-Path $Project "..\opencode-telegram-bot\.venv\Scripts\pythonw.exe"
