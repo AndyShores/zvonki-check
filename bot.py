@@ -42,7 +42,7 @@ class RetryingSession(AiohttpSession):
         if self.proxy is not None:
             # Telegram за SOCKS5: резолвим имя локально и идём по IPv4.
             # Иначе aiohttp-socks уходит в remote DNS и на srv висит до таймаута.
-            self._connector_init.setdefault("rdns", False)
+            self._connector_init["rdns"] = False
             self._connector_init.setdefault("family", socket.AF_INET)
 
     async def make_request(self, bot, method, timeout=None):
