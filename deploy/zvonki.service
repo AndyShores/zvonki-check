@@ -1,0 +1,19 @@
+[Unit]
+Description=Zvonki-check Telegram bot (@zvonki_check_bot)
+After=network-online.target kupl-tg-socks.service
+Wants=network-online.target kupl-tg-socks.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/zvonki
+Environment=PYTHONUNBUFFERED=1
+Environment=HF_HOME=/opt/zvonki/.cache/whisper
+Environment=HF_HUB_OFFLINE=1
+ExecStart=/opt/zvonki/venv/bin/python /opt/zvonki/bot.py
+Restart=always
+RestartSec=10
+StandardOutput=append:/opt/zvonki/logs/bot.log
+StandardError=append:/opt/zvonki/logs/bot.log
+
+[Install]
+WantedBy=multi-user.target
