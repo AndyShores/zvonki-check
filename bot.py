@@ -9,6 +9,7 @@ import asyncio
 import logging
 import os
 import re
+import socket
 import sys
 import uuid
 from pathlib import Path
@@ -35,6 +36,14 @@ LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
 
 class RetryingSession(AiohttpSession):
     """SOCKS5-прокси нестабилен: повторяем сетевые сбои Telegram API."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.proxy is not None:
+            # Telegram за SOCKS5: резолвим имя локально и идём по IPv4.
+            # Иначе aiohttp-socks уходит в remote DNS и на srv висит до таймаута.
+            self._connector_init.setdefault("rdns", False)
+            self._connector_init.setdefault("family", socket.AF_INET)
 
     async def make_request(self, bot, method, timeout=None):
         last_err: Exception | None = None
